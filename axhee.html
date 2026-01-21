@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Sci-Fi Math AR - Silent Version</title>
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+
+    <script>
+      // --- Component: เอฟเฟกต์ตอนเอาเมาส์ชี้ (Hover) ---
+      AFRAME.registerComponent('hover-effect', {
+        init: function () {
+          let el = this.el;
+          el.addEventListener('mouseenter', function () {
+             if(el.getAttribute('color') !== '#00FF00' && el.getAttribute('color') !== '#FF0055') {
+                el.setAttribute('scale', '1.1 1.1 1.1'); 
+                el.setAttribute('material', 'emissive', '#00E5FF');
+                el.setAttribute('material', 'emissiveIntensity', '0.5');
+             }
+          });
+          el.addEventListener('mouseleave', function () {
+             if(el.getAttribute('color') !== '#00FF00' && el.getAttribute('color') !== '#FF0055') {
+                el.setAttribute('scale', '1 1 1');
+                el.setAttribute('material', 'emissiveIntensity', '0');
+             }
+          });
+        }
+      });
+
+      // --- LOGIC เกมคณิตศาสตร์ (แบบไม่มีเสียง) ---
+      AFRAME.registerComponent('math-game', {
+        init: function () {
+          this.score = 0;
+          this.currentAnswer = 0;
+          this.isProcessing = false;
+          this.timeLeft = 10;
+          this.timerInterval = null;
+
+          // Elements
+          this.questionText = document.querySelector('#question-text');
+          this.scoreText = document.querySelector('#score-text');
+          this.timerBar = document.querySelector('#timer-bar');
+          
+          this.buttons = [
+            document.querySelector('#btn-1'),
+            document.querySelector('#btn-2'),
+            document.querySelector('#btn-3')
+          ];
+          this.labels = [
+            document.querySelector('#label-1'),
+            document.querySelector('#label-2'),
+            document.querySelector('#label-3')
+          ];
+
+          this.generateQuestion();
+
+          // Bind Events
+          this.buttons.forEach((btn, index) => {
+             btn.addEventListener('click', () => {
+                if(!this.isProcessing) {
+                    this.checkAnswer(index);
+                }
+             });
+          });
+        },
+
+        startTimer: function() {
+            clearInterval(this.timerInterval);
+            this.timeLeft = 10;
+            this.timerBar.setAttribute('scale', '1 1 1');
+            this.timerBar.setAttribute('color', '#00FF00');
+
+            this.timerInterval = setInterval(() => {
+                this.timeLeft -= 0.1;
+                let scaleX = Math.max(0, this.timeLeft / 10);
+                this.timerBar.setAttribute('scale', `${scaleX} 1 1`);
+
+                if(this.timeLeft < 3) this.timerBar.setAttribute('color', '#FF0000');
+                else if(this.timeLeft < 6) this.timerBar.setAttribute('color', '#FFFF00');
+
+                if (this.timeLeft <= 0) {
+                    clearInterval(this.timerInterval);
+                    this.handleTimeout();
+                }
+            }, 100);
+        },
+
+        handleTimeout: function() {
+            if(this.isProcessing) return;
+            // เอาเสียงออกแล้ว
+            this.score = Math.max(0, this.score - 2);
+            this.scoreText.setAttribute('value', `SCORE: ${this.score}`);
+            this.scoreText.setAttribute('color', '#FF0055');
+            this.generateQuestion();
+        },
+
+        generateQuestion: function () {
+           let type = Math.floor(Math.random() * 4);
+           let num1, num2, symbol;
+
+           if (type === 0) {
+              num1 = Math.floor(Math.random() * 20) + 1;
+              num2 = Math.floor(Math.random() * 20) + 1;
+              this.currentAnswer = num1 + num2;
+              symbol = "+";
+           } else if (type === 1) {
+              num1 = Math.floor(Math.random() * 20) + 5;
+              num2 = Math.floor(Math.random() * num1); 
+              this.currentAnswer = num1 - num2;
+              symbol = "-";
+           } else if (type === 2) {
+              num1 = Math.floor(Math.random() * 9) + 2;
+              num2 = Math.floor(Math.random() * 9) + 2;
+              this.currentAnswer = num1 * num2;
+              symbol = "x";
+           } else {
+              let result = Math.floor(Math.random() * 9) + 2;
+              num2 = Math.floor(Math.random() * 9) + 2;
+              num1 = result * num2;
+              this.currentAnswer = result;
+              symbol = "÷";
+           }
+
+           this.questionText.setAttribute('value', `${num1} ${symbol} ${num2}`);
+           
+           let correctIndex = Math.floor(Math.random() * 3);
+           for(let i=0; i<3; i++) {
+              let val;
+              if(i === correctIndex) {
+                  val = this.currentAnswer;
+                  this.buttons[i].dataset.isCorrect = "true";
+              } else {
+                  do {
+                      val = this.currentAnswer + Math.floor(Math.random() * 10) - 5;
+                  } while (val === this.currentAnswer || val < 0);
+                  this.buttons[i].dataset.isCorrect = "false";
+              }
+              
+              this.labels[i].setAttribute('value', val);
+              this.buttons[i].setAttribute('color', '#222244');
+              this.buttons[i].setAttribute('material', 'emissive', '#00E5FF');
+              this.buttons[i].setAttribute('material', 'emissiveIntensity', '0.2');
+              this.buttons[i].setAttribute('scale', '1 1 1'); 
+           }
+           
+           this.isProcessing = false;
+           this.startTimer();
+        },
+
+        spawnParticles: function(position) {
+            const colors = ['#00FF00', '#FFFF00', '#00FFFF'];
+            for(let i=0; i<10; i++) {
+                let p = document.createElement('a-box');
+                p.setAttribute('position', position);
+                p.setAttribute('scale', '0.1 0.1 0.1');
+                p.setAttribute('color', colors[Math.floor(Math.random() * colors.length)]);
+                
+                let dirX = (Math.random() - 0.5) * 2;
+                let dirY = (Math.random() - 0.5) * 2;
+                let dirZ = (Math.random() - 0.5) * 2;
+
+                p.setAttribute('animation', `property: position; to: ${position.x + dirX} ${position.y + dirY} ${position.z + dirZ}; dur: 800; easing: easeOutQuad`);
+                p.setAttribute('animation__fade', `property: material.opacity; to: 0; dur: 800; easing: easeOutQuad`);
+                
+                this.el.sceneEl.appendChild(p);
+                setTimeout(() => { p.parentNode.removeChild(p); }, 800);
+            }
+        },
+
+        checkAnswer: function (index) {
+           this.isProcessing = true;
+           clearInterval(this.timerInterval);
+
+           let btn = this.buttons[index];
+           let isCorrect = btn.dataset.isCorrect === "true";
+
+           if (isCorrect) {
+              this.score++;
+              // เอาเสียงออกแล้ว
+              this.scoreText.setAttribute('value', `SCORE: ${this.score}`);
+              this.scoreText.setAttribute('color', '#00FF00');
+              
+              btn.setAttribute('color', '#00FF00');
+              btn.setAttribute('material', 'emissiveIntensity', '1');
+              
+              let pos = btn.getAttribute('position');
+              this.spawnParticles({x: pos.x, y: -0.5, z: 0.1}); 
+
+              btn.setAttribute('animation', 'property: rotation; to: 0 360 0; dur: 500; easing: easeInOutQuad');
+
+              setTimeout(() => {
+                  btn.removeAttribute('animation');
+                  btn.setAttribute('rotation', '90 0 0');
+                  this.scoreText.setAttribute('color', '#00E5FF');
+                  this.generateQuestion();
+              }, 800);
+
+           } else {
+              this.score = Math.max(0, this.score - 1);
+              // เอาเสียงออกแล้ว
+              this.scoreText.setAttribute('value', `SCORE: ${this.score}`);
+              this.scoreText.setAttribute('color', '#FF0055');
+              
+              btn.setAttribute('color', '#FF0055');
+              
+              btn.setAttribute('animation', 'property: position; from: ' + btn.getAttribute('position').x + ' 0 0; to: ' + (btn.getAttribute('position').x + 0.1) + ' 0 0; dur: 50; loop: 4; yoyo: true');
+              
+              setTimeout(() => {
+                 this.isProcessing = false;
+                 btn.removeAttribute('animation');
+                 btn.setAttribute('color', '#222244');
+                 this.scoreText.setAttribute('color', '#00E5FF');
+                 this.startTimer();
+                 this.generateQuestion();
+              }, 500);
+           }
+        }
+      });
+    </script>
+  </head>
+
+  <body style="margin: 0; overflow: hidden;">
+    <a-scene embedded arjs renderer="antialias: true; colorManagement: true; sortObjects: true;" cursor="rayOrigin: mouse">
+      
+      <a-marker preset="hiro">
+        
+        <a-entity math-game position="0 0.5 0" rotation="-90 0 0">
+            
+            <a-entity position="0 1.5 0">
+                 <a-plane width="1.6" height="0.5" color="#000" material="opacity: 0.4; transparent: true; side: double"></a-plane>
+                 <a-plane width="1.65" height="0.55" position="0 0 -0.01" material="wireframe: true; color: #00E5FF"></a-plane>
+                 <a-text id="score-text" value="SCORE: 0" align="center" position="0 0 0.05" scale="2 2 2" color="#00E5FF" font="exo2bold"></a-text>
+            </a-entity>
+
+            <a-entity position="0 0.5 0">
+                <a-box width="3" height="1.2" depth="0.1" color="#111" material="opacity: 0.7; metalness: 0.8; roughness: 0.2"></a-box>
+                <a-plane id="timer-bar" width="2.8" height="0.05" color="#00FF00" position="0 -0.5 0.06" align="center"></a-plane>
+                <a-text id="question-text" value="Ready?" align="center" position="0 0 0.1" scale="5 5 5" color="#FFD700" font="exo2bold"
+                        animation="property: scale; dir: alternate; to: 5.2 5.2 5.2; dur: 1000; loop: true"></a-text>
+            </a-entity>
+
+            <a-entity position="0 -0.7 0">
+                
+                <a-cylinder id="btn-1" class="clickable" hover-effect
+                            position="-1 0 0" radius="0.4" height="0.1" rotation="90 0 0"
+                            color="#222244" material="emissive: #00E5FF; emissiveIntensity: 0.2" segments-radial="6">
+                    <a-text id="label-1" value="?" align="center" position="0 0.06 0" rotation="-90 0 0" scale="3 3 3" color="white" font="roboto"></a-text>
+                    <a-ring radius-inner="0.45" radius-outer="0.48" color="#00E5FF" position="0 0 0" rotation="-90 0 0"
+                            animation="property: rotation; to: -90 0 360; loop: true; dur: 4000; easing: linear"></a-ring>
+                </a-cylinder>
+
+                <a-cylinder id="btn-2" class="clickable" hover-effect
+                            position="0 0 0" radius="0.4" height="0.1" rotation="90 0 0"
+                            color="#222244" material="emissive: #00E5FF; emissiveIntensity: 0.2" segments-radial="6">
+                    <a-text id="label-2" value="?" align="center" position="0 0.06 0" rotation="-90 0 0" scale="3 3 3" color="white" font="roboto"></a-text>
+                    <a-ring radius-inner="0.45" radius-outer="0.48" color="#00E5FF" position="0 0 0" rotation="-90 0 0"
+                            animation="property: rotation; to: -90 0 -360; loop: true; dur: 4000; easing: linear"></a-ring>
+                </a-cylinder>
+
+                <a-cylinder id="btn-3" class="clickable" hover-effect
+                            position="1 0 0" radius="0.4" height="0.1" rotation="90 0 0"
+                            color="#222244" material="emissive: #00E5FF; emissiveIntensity: 0.2" segments-radial="6">
+                    <a-text id="label-3" value="?" align="center" position="0 0.06 0" rotation="-90 0 0" scale="3 3 3" color="white" font="roboto"></a-text>
+                    <a-ring radius-inner="0.45" radius-outer="0.48" color="#00E5FF" position="0 0 0" rotation="-90 0 0"
+                            animation="property: rotation; to: -90 0 360; loop: true; dur: 4000; easing: linear"></a-ring>
+                </a-cylinder>
+
+            </a-entity>
+
+        </a-entity>
+      </a-marker>
+
+      <a-entity camera>
+        <a-entity cursor="rayOrigin: mouse" raycaster="objects: .clickable"></a-entity>
+      </a-entity>
+
+    </a-scene>
+  </body>
+</html>
